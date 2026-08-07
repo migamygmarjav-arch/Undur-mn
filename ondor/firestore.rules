@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// Энэ файлыг Firebase Console → Firestore Database → Rules хэсэгт хуулж, "Publish" дар.
+// (Эсвэл Firebase CLI ашиглаж байгаа бол: firebase deploy --only firestore:rules)
+//
+// Энэ дүрэм ӨНДӨР болон EruulMN хоёр аппад зориулагдсан бөгөөд хоёул ЯГ ИЖИЛ
+// Firebase төслийг ашигладаг тул нэг л файл хангалттай — доор хоёр тусдаа
+// коллекц (ondor_users, eruulmn_users) заасан байгаа.
+//
+// Гол зарчим: хэрэглэгч зөвхөн ӨӨРИЙН баримт бичгийг (document ID нь өөрийн
+// Google UID-тай тэнцүү байгаа) унших, бичих эрхтэй. Бусдын өгөгдөлд хэзээ ч
+// хандах боломжгүй.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /ondor_users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Leaderboard: бүх нэвтэрсэн хэрэглэгч уншиж болно (нэр/имэйл агуулаагүй,
+    // зөвхөн avatar/level/streak), гэхдээ хэрэглэгч зөвхөн ӨӨРИЙН бичлэгийг бичнэ.
+    match /ondor_leaderboard/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Эцэг эхийн хяналтын самбар: хүүхэд өөрийн (эрсдэлгүй, ерөнхий) явцын
+    // хураангуйг энд бичнэ, эцэг эх код (uid) мэдвэл уншиж болно.
+    match /ondor_parent_links/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Тоглоомжуулалтын тохиргоо (7 хоногийн зорилт, Season Pass шат) — бүх
+    // хэрэглэгч уншина, зөвхөн админ (доорх и-мэйл) бичнэ. Rules нь env
+    // хувьсагч уншиж чаддаггүй тул и-мэйлийг энд шууд бичсэн — VITE_ADMIN_EMAIL-тэй
+    // адил байлгаарай.
+    match /ondor_config/{document} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.token.email == 'migamygmarjav@gmail.com';
+    }
+
+    match /eruulmn_users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Дээрхээс бусад бүх зам анхдагчаар хаалттай.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
